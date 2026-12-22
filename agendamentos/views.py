@@ -9,7 +9,7 @@ from django.views.decorators.http import require_GET, require_POST
 from .models import Agendamento, Profissional, Servico
 
 
-def profissional_json(profissional):
+def montar_profissional(profissional):
     return {
         "id": profissional.id,
         "nome": profissional.nome,
@@ -18,7 +18,7 @@ def profissional_json(profissional):
     }
 
 
-def servico_json(servico):
+def montar_servico(servico):
     return {
         "id": servico.id,
         "nome": servico.nome,
@@ -28,7 +28,7 @@ def servico_json(servico):
     }
 
 
-def agendamento_json(agendamento):
+def montar_agendamento(agendamento):
     return {
         "id": agendamento.id,
         "cliente": agendamento.cliente.username,
@@ -42,61 +42,69 @@ def agendamento_json(agendamento):
 
 @require_GET
 def listar_profissionais(request):
-    profissionais = Profissional.objects.filter(ativo=True)
-    return JsonResponse([profissional_json(p) for p in profissionais], safe=False)
+    lista = []
+    for profissional in Profissional.objects.filter(ativo=True):
+        lista.append(montar_profissional(profissional))
+    return JsonResponse(lista, safe=False)
 
 
 @require_GET
 def listar_servicos(request):
-    servicos = Servico.objects.filter(ativo=True)
-    return JsonResponse([servico_json(s) for s in servicos], safe=False)
+    lista = []
+    for servico in Servico.objects.filter(ativo=True):
+        lista.append(montar_servico(servico))
+    return JsonResponse(lista, safe=False)
 
 
 @require_GET
 def listar_agendamentos(request):
     if not request.user.is_authenticated:
-        return JsonResponse({"erro": "Faça login para ver seus agendamentos."}, status=401)
-    agendamentos = Agendamento.objects.filter(cliente=request.user)
-    return JsonResponse([agendamento_json(a) for a in agendamentos], safe=False)
+        return JsonResponse({"erro": "precisa estar logado"}, status=401)
+
+    lista = []
+    meus = Agendamento.objects.filter(cliente=request.user)
+    for agendamento in meus:
+        lista.append(montar_agendamento(agendamento))
+    return JsonResponse(lista, safe=False)
 
 
 @csrf_exempt
 @require_POST
 def criar_agendamento(request):
     if not request.user.is_authenticated:
-        return JsonResponse({"erro": "Faça login para agendar."}, status=401)
+        return JsonResponse({"erro": "precisa estar logado"}, status=401)
 
     try:
         dados = json.loads(request.body)
     except json.JSONDecodeError:
-        return JsonResponse({"erro": "JSON inválido."}, status=400)
+        return JsonResponse({"erro": "json invalido"}, status=400)
 
-    profissional = get_object_or_404(Profissional, id=dados.get("profissional_id"), ativo=True)
+    profissional = get_object_or_404(
+        Profissional, id=dados.get("profissional_id"), ativo=True
+    )
     servico = get_object_or_404(Servico, id=dados.get("servico_id"), ativo=True)
     inicio = parse_datetime(dados.get("inicio", ""))
     fim = parse_datetime(dados.get("fim", ""))
 
     if inicio is None or fim is None:
-        return JsonResponse({"erro": "Informe inicio e fim em formato ISO."}, status=400)
+        return JsonResponse({"erro": "data invalida"}, status=400)
     if fim <= inicio:
-        return JsonResponse({"erro": "O fim precisa ser depois do início."}, status=400)
+        return JsonResponse({"erro": "fim antes do inicio"}, status=400)
 
-    conflito = Agendamento.objects.filter(
+    # ve se ja tem alguem nesse horario com esse profissional
+    ocupados = Agendamento.objects.filter(
         profissional=profissional,
         inicio__lt=fim,
         fim__gt=inicio,
-    ).exclude(status=Agendamento.Status.CANCELADO).exists()
-    if conflito:
-        return JsonResponse(
-            {"erro": "Esse profissional já tem agendamento nesse horário."},
-            status=409,
-        )
+    ).exclude(status=Agendamento.Status.CANCELADO)
+    if ocupados.exists():
+        return JsonResponse({"erro": "horario ocupado"}, status=409)
 
-    agendamento = Agendamento.objects.create(
+    novo = Agendamento.objects.create(
         cliente=request.user,
         profissional=profissional,
         servico=servico,
         inicio=inicio,
         fim=fim,
     )
-    return JsonResponse(agendamento_json(agendamento), status=201)
+    return JsonResponse(montar_agendamento(novo), status=201)
