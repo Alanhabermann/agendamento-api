@@ -20,17 +20,33 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
+# DEBUG ligado so no computador local. Na internet, defina
+# DJANGO_DEBUG=false nas variaveis de ambiente do servidor.
+DEBUG = os.environ.get('DJANGO_DEBUG', 'true').lower() == 'true'
+
 # A chave secreta fica fora do codigo, na variavel de ambiente.
-# Sem a variavel, usa uma chave so para estudar no computador local.
-SECRET_KEY = os.environ.get(
-    'DJANGO_SECRET_KEY',
-    'chave-local-so-para-estudo-troque-em-producao',
-)
+# Com DEBUG desligado (internet), o projeto se recusa a subir
+# sem a variavel, em vez de usar uma chave conhecida.
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY')
+if not SECRET_KEY:
+    if DEBUG:
+        SECRET_KEY = 'chave-local-so-para-estudo'
+    else:
+        raise RuntimeError('Defina DJANGO_SECRET_KEY no ambiente')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# Dominios permitidos vem da variavel, separados por virgula.
+# Local, sem variavel, fica vazio e o Django aceita so localhost.
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',')
+    if host.strip()
+]
 
-ALLOWED_HOSTS = []
+# Na internet, cookies so viajam em conexao segura (HTTPS).
+if not DEBUG:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_SSL_REDIRECT = True
 
 
 # Application definition
