@@ -20,8 +20,12 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-_yttp9thw$irl7zil73#fdwmko)7l%23o9&w1j58fo(5wpq7$$'
+# A chave secreta fica fora do codigo, na variavel de ambiente.
+# Sem a variavel, usa uma chave so para estudar no computador local.
+SECRET_KEY = os.environ.get(
+    'DJANGO_SECRET_KEY',
+    'chave-local-so-para-estudo-troque-em-producao',
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
