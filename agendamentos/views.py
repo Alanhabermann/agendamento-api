@@ -64,7 +64,11 @@ def listar_agendamentos(request):
         return JsonResponse({"erro": "precisa estar logado"}, status=401)
 
     lista = []
-    meus = Agendamento.objects.filter(cliente=request.user)
+    # select_related busca cliente, profissional e servico na mesma
+    # consulta, em vez de uma consulta extra para cada agendamento
+    meus = Agendamento.objects.filter(cliente=request.user).select_related(
+        "cliente", "profissional", "servico"
+    )
     for agendamento in meus:
         lista.append(montar_agendamento(agendamento))
     return JsonResponse(lista, safe=False)
