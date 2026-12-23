@@ -1,6 +1,8 @@
 import json
+from datetime import timedelta
 
 from django.http import JsonResponse
+from django.utils import timezone
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404
 from django.utils.dateparse import parse_datetime
@@ -93,9 +95,7 @@ def criar_agendamento(request):
     servico_id = dados.get("servico_id")
     if not isinstance(profissional_id, int) or not isinstance(servico_id, int):
         return JsonResponse({"erro": "id invalido"}, status=400)
-    if not isinstance(dados.get("inicio"), str) or not isinstance(
-        dados.get("fim"), str
-    ):
+    if not isinstance(dados.get("inicio"), str):
         return JsonResponse({"erro": "data invalida"}, status=400)
 
     profissional = get_object_or_404(
@@ -103,12 +103,14 @@ def criar_agendamento(request):
     )
     servico = get_object_or_404(Servico, id=servico_id, ativo=True)
     inicio = parse_datetime(dados.get("inicio", ""))
-    fim = parse_datetime(dados.get("fim", ""))
 
-    if inicio is None or fim is None:
+    if inicio is None or timezone.is_naive(inicio):
         return JsonResponse({"erro": "data invalida"}, status=400)
-    if fim <= inicio:
-        return JsonResponse({"erro": "fim antes do inicio"}, status=400)
+    if inicio < timezone.now():
+        return JsonResponse({"erro": "horario no passado"}, status=400)
+
+    # quem decide o fim e o servidor, pela duracao do servico
+    fim = inicio + timedelta(minutes=servico.duracao_minutos)
 
     # ve se ja tem alguem nesse horario com esse profissional
     ocupados = Agendamento.objects.filter(

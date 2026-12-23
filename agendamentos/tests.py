@@ -22,7 +22,11 @@ class AgendamentoApiTests(TestCase):
             duracao_minutos=30,
             preco=Decimal("50.00"),
         )
-        self.inicio = timezone.make_aware(datetime(2026, 12, 22, 14, 0))
+        # amanha as 14h, para nao cair na regra de horario no passado
+        amanha = timezone.localdate() + timedelta(days=1)
+        self.inicio = timezone.make_aware(
+            datetime(amanha.year, amanha.month, amanha.day, 14, 0)
+        )
         self.fim = self.inicio + timedelta(minutes=30)
 
     def criar(self):
