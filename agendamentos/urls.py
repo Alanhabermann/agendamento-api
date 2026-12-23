@@ -7,4 +7,5 @@ urlpatterns = [
     path("servicos/", views.listar_servicos),
     path("agendamentos/", views.listar_agendamentos),
     path("agendamentos/criar/", views.criar_agendamento),
+    path("csrf/", views.pegar_token_csrf),
 ]

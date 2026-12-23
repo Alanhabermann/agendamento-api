@@ -1,9 +1,9 @@
 import json
 
 from django.http import JsonResponse
+from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404
 from django.utils.dateparse import parse_datetime
-from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
 from .models import Agendamento, Profissional, Servico
@@ -68,7 +68,14 @@ def listar_agendamentos(request):
     return JsonResponse(lista, safe=False)
 
 
-@csrf_exempt
+@require_GET
+def pegar_token_csrf(request):
+    # quem for chamar a API pega o token aqui e manda no cabecalho
+    # X-CSRFToken ao criar agendamento, provando que o pedido veio
+    # do proprio site e nao de outro site usando o login da pessoa
+    return JsonResponse({"csrf_token": get_token(request)})
+
+
 @require_POST
 def criar_agendamento(request):
     if not request.user.is_authenticated:
