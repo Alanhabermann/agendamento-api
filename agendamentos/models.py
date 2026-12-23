@@ -17,6 +17,18 @@ class Servico(models.Model):
     preco = models.DecimalField(max_digits=8, decimal_places=2)
     ativo = models.BooleanField(default=True)
 
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(duracao_minutos__gt=0),
+                name="servico_duracao_maior_que_zero",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(preco__gte=0),
+                name="servico_preco_nao_negativo",
+            ),
+        ]
+
     def __str__(self):
         return self.nome
 
@@ -33,9 +45,10 @@ class Agendamento(models.Model):
         on_delete=models.CASCADE,
         related_name="agendamentos",
     )
+    # PROTECT: apagar o profissional nao apaga o historico junto
     profissional = models.ForeignKey(
         Profissional,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="agendamentos",
     )
     servico = models.ForeignKey(
@@ -54,6 +67,13 @@ class Agendamento(models.Model):
 
     class Meta:
         ordering = ["inicio"]
+        indexes = [
+            # acelera a consulta da regra anti-conflito
+            models.Index(
+                fields=["profissional", "inicio", "fim"],
+                name="agendamento_prof_horario_idx",
+            ),
+        ]
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(fim__gt=models.F("inicio")),
