@@ -79,10 +79,22 @@ def criar_agendamento(request):
     except json.JSONDecodeError:
         return JsonResponse({"erro": "json invalido"}, status=400)
 
+    # o corpo precisa ser um objeto com os campos certos
+    if not isinstance(dados, dict):
+        return JsonResponse({"erro": "dados invalidos"}, status=400)
+    profissional_id = dados.get("profissional_id")
+    servico_id = dados.get("servico_id")
+    if not isinstance(profissional_id, int) or not isinstance(servico_id, int):
+        return JsonResponse({"erro": "id invalido"}, status=400)
+    if not isinstance(dados.get("inicio"), str) or not isinstance(
+        dados.get("fim"), str
+    ):
+        return JsonResponse({"erro": "data invalida"}, status=400)
+
     profissional = get_object_or_404(
-        Profissional, id=dados.get("profissional_id"), ativo=True
+        Profissional, id=profissional_id, ativo=True
     )
-    servico = get_object_or_404(Servico, id=dados.get("servico_id"), ativo=True)
+    servico = get_object_or_404(Servico, id=servico_id, ativo=True)
     inicio = parse_datetime(dados.get("inicio", ""))
     fim = parse_datetime(dados.get("fim", ""))
 
